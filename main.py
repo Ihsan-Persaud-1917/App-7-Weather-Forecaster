@@ -1,29 +1,63 @@
 import streamlit as st
 import plotly.express as px
+from backend import get_data
+import os
+
+API_KEY = os.getenv('API_KEY')
+url = 'https://api.openweathermap.org/data/2.5/forecast'
 
 st.title('Weather Forecast for the Next Days')
-place = st.text_input('Place: ')
+
+place = st.text_input('Place: ', value='Tokyo')
+st.write(place)
+
 days = st.slider('Forecast Days', 
                  min_value=1,
                  max_value=5,
                  help='Select the number of forecasted day')
 
-option = st.selectbox('Select data to view', 
-                      ('Temperature', 'Sky'))
+option = st.selectbox('Select data to view', ('Temperature', 'Sky'))
 
-st.subheader(f"{option} for the next {days} days in {place}")
+if days == 1:
+    st.subheader(f"{option} for the next day in {place}")
+else:
+    st.subheader(f"{option} for the next {days} days in {place}")
 
-def get_data(days):
-    dates = ['2022-25-10', '2022-26-19', '2022-27-10']
-    temperatures = [10, 11, 15]
-    temperatures = [days * i for i in temperatures]
 
-    return dates, temperatures
+if place:
+    x_data, y_data = get_data(place, days, option, API_KEY, url)
 
-dates, temperatures = get_data(days)
-figure = px.line(x=dates,
-                 y=temperatures,
-                 labels={'x': 'Date',
-                         'y': 'Temperature (C)'
-                         })
-st.plotly_chart(figure)
+    if option == 'Temperature':
+        figure = px.line(x=x_data, 
+                    y=y_data, 
+                    labels={'x': 'Date', 
+                        'y': 'Temperature (C)'})
+        st.plotly_chart(figure)
+        
+    elif option == 'Sky':
+        cols = st.columns(3)
+        
+        for index, (x, y) in enumerate(zip(x_data, y_data)):
+            with cols[index % 3]:
+                st.image(y, width=100)
+                
+                date_written = ''
+                if 11 <= x.day <= 13:
+                    date_written = 'th'
+                elif x.day % 10 == 1:
+                    date_written = 'st'
+                elif x.day % 10 == 2:
+                    date_written = 'nd'
+                elif x.day % 10 == 3:
+                    date_written = 'rd'
+                else:
+                    date_written = 'th'
+                
+                if x.strftime('%I').startswith('0'):
+                    cleaned_time = x.strftime('%I').strip('0')
+                else:
+                    cleaned_time = x.strftime('%I')
+                    
+                st.write(f"{x.strftime('%A')} {x.day}{date_written} {cleaned_time}{x.strftime('%p')}")
+                st.write('')
+                st.write('')
